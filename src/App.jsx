@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 
 const blankTask = { title: "", description: "", dueDate: "" };
 const blankRegistration = { name: "", email: "", password: "", gradeLevel: "" };
-const defaultTeacherLogin = { email: "teacher@school.com", password: "teacher123" };
-const defaultStudentLogin = { email: "rahul@student.com", password: "student123" };
+const defaultTeacherLogin = { email: "", password: "" };
+const defaultStudentLogin = { email: "", password: "" };
 const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || "").replace(/\/$/, "");
-
 const buildApiUrl = (path) => `${apiBaseUrl}${path}`;
 
 const apiRequest = async (url, options = {}) => {
@@ -37,6 +36,13 @@ function App() {
   const [portal, setPortal] = useState("teacher");
   const [teacherLogin, setTeacherLogin] = useState(defaultTeacherLogin);
   const [studentLogin, setStudentLogin] = useState(defaultStudentLogin);
+  const handleLogout = () => {
+  setTeacherUser(null);
+  setStudentUser(null);
+  setPortal("teacher");
+  setMessage("Logged out successfully.");
+  setError("");
+};
   const [studentRegistration, setStudentRegistration] = useState(blankRegistration);
   const [teacherUser, setTeacherUser] = useState(null);
   const [studentUser, setStudentUser] = useState(null);
@@ -52,6 +58,20 @@ function App() {
     setMessage("");
     setError("");
   };
+  const handleDeleteSubmission = async (id) => {
+  if (!window.confirm("Delete submission?")) return;
+
+  try {
+    await apiRequest(`/api/submissions/${id}`, {
+      method: "DELETE",
+    });
+
+    await loadStudentDashboard(studentUser.id);
+    setMessage("Submission deleted successfully.");
+  } catch (err) {
+    setError(err.message);
+  }
+};
 
   const loadTeacherDashboard = async () => {
     const data = await apiRequest("/api/dashboard/teacher");
@@ -132,7 +152,6 @@ function App() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(studentRegistration)
       });
-      setStudentUser(data.user);
       setTeacherUser(null);
       setStudentRegistration(blankRegistration);
       setMessage("Student registered successfully.");
@@ -187,6 +206,55 @@ function App() {
 
   const handleGradeSave = async (submissionId) => {
     clearNotices();
+    const handleGradeSave = async (submissionId) => {
+  clearNotices();
+
+  try {
+    await apiRequest(`/api/submissions/${submissionId}/grade`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(gradeForms[submissionId])
+    });
+    await loadTeacherDashboard();
+    setMessage("Submission reviewed and graded.");
+  } catch (err) {
+    setError(err.message);
+  }
+};
+
+// ✅ ADD HERE (OUTSIDE, NOT INSIDE)
+
+// DELETE submission (student)
+const handleDeleteSubmission = async (submissionId) => {
+  if (!window.confirm("Delete this submission?")) return;
+
+  try {
+    await apiRequest(`/api/submissions/${submissionId}`, {
+      method: "DELETE",
+    });
+
+    await loadStudentDashboard(studentUser.id);
+    setMessage("Submission deleted.");
+  } catch (err) {
+    setError(err.message);
+  }
+};
+
+// DELETE assignment (teacher)
+const handleDeleteAssignment = async (taskId) => {
+  if (!window.confirm("Delete this assignment?")) return;
+
+  try {
+    await apiRequest(`/api/tasks/${taskId}`, {
+      method: "DELETE",
+    });
+
+    await loadTeacherDashboard();
+    setMessage("Assignment deleted.");
+  } catch (err) {
+    setError(err.message);
+  }
+};
 
     try {
       await apiRequest(`/api/submissions/${submissionId}/grade`, {
@@ -270,6 +338,9 @@ function App() {
 
           <section className="panel wide">
             <h2>Teacher dashboard</h2>
+            {teacherUser && (
+  <button onClick={handleLogout}>Logout</button>
+)}
             {teacherUser ? (
               <>
                 <div className="stats-grid">
@@ -288,61 +359,92 @@ function App() {
                 </div>
 
                 <div className="content-grid">
-                  <div className="sub-panel">
-                    <h3>Add new task</h3>
-                    <form className="form-grid" onSubmit={handleTaskCreate}>
-                      <label>
-                        Title
-                        <input
-                          value={taskForm.title}
-                          onChange={(event) =>
-                            setTaskForm((prev) => ({ ...prev, title: event.target.value }))
-                          }
-                        />
-                      </label>
-                      <label>
-                        Description
-                        <textarea
-                          rows="4"
-                          value={taskForm.description}
-                          onChange={(event) =>
-                            setTaskForm((prev) => ({
-                              ...prev,
-                              description: event.target.value
-                            }))
-                          }
-                        />
-                      </label>
-                      <label>
-                        Due date
-                        <input
-                          type="date"
-                          value={taskForm.dueDate}
-                          onChange={(event) =>
-                            setTaskForm((prev) => ({ ...prev, dueDate: event.target.value }))
-                          }
-                        />
-                      </label>
-                      <button className="primary-button" type="submit">
-                        Publish assignment
-                      </button>
-                    </form>
-                  </div>
+  {/* 🔹 ADD NEW TASK */}
+  <div className="sub-panel">
+    <h3>Add new task</h3>
+    <form className="form-grid" onSubmit={handleTaskCreate}>
+      <label>
+        Title
+        <input
+          value={taskForm.title}
+          onChange={(event) =>
+            setTaskForm((prev) => ({ ...prev, title: event.target.value }))
+          }
+        />
+      </label>
 
-                  <div className="sub-panel">
-                    <h3>Registered students</h3>
-                    <div className="list-stack">
-                      {teacherDashboard.students.map((student) => (
-                        <article key={student.id} className="list-card">
-                          <strong>{student.name}</strong>
-                          <p>{student.email}</p>
-                          <p>{student.gradeLevel}</p>
-                        </article>
-                      ))}
-                    </div>
-                  </div>
-                </div>
+      <label>
+        Description
+        <textarea
+          rows="4"
+          value={taskForm.description}
+          onChange={(event) =>
+            setTaskForm((prev) => ({
+              ...prev,
+              description: event.target.value
+            }))
+          }
+        />
+      </label>
 
+      <label>
+        Due date
+        <input
+          type="date"
+          value={taskForm.dueDate}
+          onChange={(event) =>
+            setTaskForm((prev) => ({
+              ...prev,
+              dueDate: event.target.value
+            }))
+          }
+        />
+      </label>
+
+      <button className="primary-button" type="submit">
+        Publish assignment
+      </button>
+    </form>
+  </div>
+
+  {/* 🔹 NEW: ASSIGNMENTS LIST WITH DELETE */}
+  <div className="sub-panel">
+    <h3>Assignments</h3>
+    <div className="list-stack">
+      {teacherDashboard.tasks.length === 0 ? (
+        <p>No assignments yet.</p>
+      ) : (
+        teacherDashboard.tasks.map((task) => (
+          <article key={task.id} className="list-card">
+            <strong>{task.title}</strong>
+            <p>{task.description}</p>
+            <p>Due: {formatDate(task.dueDate)}</p>
+
+            <button
+              onClick={() => handleDeleteAssignment(task.id)}
+            >
+              Delete Assignment
+            </button>
+          </article>
+        ))
+      )}
+    </div>
+  </div>
+
+  {/* 🔹 REGISTERED STUDENTS */}
+  <div className="sub-panel">
+    <h3>Registered students</h3>
+    <div className="list-stack">
+      {teacherDashboard.students.map((student) => (
+        <article key={student.id} className="list-card">
+          <strong>{student.name}</strong>
+          <p>{student.email}</p>
+          <p>{student.gradeLevel}</p>
+        </article>
+      ))}
+    </div>
+  </div>
+</div>
                 <div className="sub-panel submission-panel">
                   <h3>Student submissions</h3>
                   <div className="list-stack">
@@ -528,6 +630,9 @@ function App() {
 
           <section className="panel wide">
             <h2>Student dashboard</h2>
+            {studentUser && (
+  <button onClick={handleLogout}>Logout</button>
+)}
             {studentUser ? (
               <>
                 <div className="student-header">
@@ -561,6 +666,9 @@ function App() {
                             <p>Grade: {submission.grade || "Awaiting review"}</p>
                             <p>Feedback: {submission.feedback || "No feedback yet."}</p>
                             <p>Verified: {submission.verified ? "Yes" : "Not yet reviewed"}</p>
+                            <button onClick={() => handleDeleteSubmission(submission.id)}>
+  Delete Submission
+</button>
                             <a
                               href={buildFileUrl(submission.fileUrl)}
                               target="_blank"
